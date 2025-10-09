@@ -3,60 +3,78 @@ var router = express.Router();
 let users = require('../schemas/users');
 let roles = require('../schemas/roles');
 
-/* GET users listing. */
-router.get('/', async function(req, res, next) {
-  let allUsers = await users.find({isDeleted:false}).populate({
-    path: 'role',
-    select:'name'
-  });
-  res.send({
-    success:true,
-    data:allUsers
-  });
-});
-router.get('/:id', async function(req, res, next) {
+// -------------------------
+// LẤY DANH SÁCH USER
+// -------------------------
+router.get('/', async function (req, res, next) {
   try {
-    let getUser = await users.findById(req.params.id);
-    getUser = getUser.isDeleted ? new Error("ID not found") : getUser;
-    res.send({
-      success:true,
-      data:getUser
+    let allUsers = await users.find({ isDeleted: false }).populate({
+      path: 'role',
+      select: 'name'
     });
+    return Response.success(res, allUsers, "Lấy danh sách người dùng thành công");
   } catch (error) {
-     res.send({
-      success:true,
-      data:error
-    });
+    return Response.error(res, "Lỗi khi lấy danh sách người dùng", 500, error.message);
   }
 });
 
-router.post('/', async function(req, res, next) {
-  let role = req.body.role?req.body.role:"USER";
-  let roleId;
-  role = await roles.findOne({name:role});
-  roleId = role._id;
-  let newUser = new users({
-    username:req.body.username,
-    email:req.body.email,
-    password:req.body.password,
-    role:roleId
-  })
-  await newUser.save();
-  res.send({
-      success:true,
-      data:newUser
-    })
+// -------------------------
+// LẤY USER THEO ID
+// -------------------------
+router.get('/:id', async function (req, res, next) {
+  try {
+    let getUser = await users.findById(req.params.id);
+    if (!getUser || getUser.isDeleted) {
+      return Response.error(res, "Không tìm thấy người dùng", 404);
+    }
+    return Response.success(res, getUser, "Lấy thông tin người dùng thành công");
+  } catch (error) {
+    return Response.error(res, "Lỗi khi lấy người dùng", 500, error.message);
+  }
 });
-router.put('/:id', async function(req, res, next) {
-  let user = await users.findById(req.params.id);
-  user.email = req.body.email?req.body.email:user.email;
-  user.fullName = req.body.fullName?req.body.fullName:user.fullName;
-  user.password = req.body.password?req.body.password:user.password;
-  await user.save()
-  res.send({
-      success:true,
-      data:user
-    })
+
+// -------------------------
+// TẠO USER MỚI
+// -------------------------
+router.post('/', async function (req, res, next) {
+  try {
+    let roleName = req.body.role ? req.body.role : "USER";
+    let role = await roles.findOne({ name: roleName });
+    if (!role) return Response.error(res, "Role không tồn tại", 400);
+
+    let newUser = new users({
+      username: req.body.username,
+      email: req.body.email,
+      password: req.body.password,
+      role: role._id
+    });
+
+    await newUser.save();
+    return Response.success(res, newUser, "Tạo người dùng thành công", 201);
+  } catch (error) {
+    return Response.error(res, "Lỗi khi tạo người dùng", 500, error.message);
+  }
+});
+
+// -------------------------
+// CẬP NHẬT USER
+// -------------------------
+router.put('/:id', async function (req, res, next) {
+  try {
+    let user = await users.findById(req.params.id);
+    if (!user || user.isDeleted) {
+      return Response.error(res, "Không tìm thấy người dùng để cập nhật", 404);
+    }
+
+    user.email = req.body.email ? req.body.email : user.email;
+    user.fullName = req.body.fullName ? req.body.fullName : user.fullName;
+    user.password = req.body.password ? req.body.password : user.password;
+    await user.save();
+
+    return Response.success(res, user, "Cập nhật người dùng thành công");
+  } catch (error) {
+    return Response.error(res, "Lỗi khi cập nhật người dùng", 500, error.message);
+  }
 });
 
 module.exports = router;
